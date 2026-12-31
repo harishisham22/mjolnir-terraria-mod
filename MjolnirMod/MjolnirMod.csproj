@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- tModLoader creates tModLoader.targets in the ModSources folder that this folder must sit in. -->
+  <Import Project="..\tModLoader.targets" />
+  <PropertyGroup>
+    <AssemblyName>MjolnirMod</AssemblyName>
+    <RootNamespace>MjolnirMod</RootNamespace>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>

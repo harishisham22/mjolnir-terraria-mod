@@ -1,0 +1,256 @@
+using System;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using MjolnirMod.Items;
+using MjolnirMod.Players;
+using Terraria;
+using Terraria.Audio;
+using Terraria.GameContent;
+using Terraria.ID;
+using Terraria.ModLoader;
+
+namespace MjolnirMod.Projectiles
+{
+	/// <summary>
+	/// Mjolnir while it is in the player's hand.
+	/// Left button: released early it is thrown, held longer it spins into a barrier.
+	/// Right button: once held long enough, it fires a cone of lightning.
+	/// </summary>
+	public class MjolnirHeld : ModProjectile
+	{
+		public const float LeftButton = 0f;
+		public const float RightButton = 1f;
+
+		/// <summary>How long a button must be held before it stops counting as a click.</summary>
+		public const int HoldThreshold = 12;
+
+		private const float BarrierRadius = 74f;
+		private const float BarrierOffset = 24f;
+		private const float BarrierDamageMultiplier = 0.5f;
+		private const float SpinSpeed = 0.5f;
+		// Projectiles larger or slower than this are usually beams or boss parts. They are blocked, not destroyed.
+		private const int LargestDestroyedSize = 80;
+		private const float SlowestDestroyedSpeed = 1.5f;
+
+		private const float ConeRange = 460f;
+		private const float ConeHalfAngle = 0.4f;
+		private const int ConeInterval = 5;
+		private const int ConeMaxTargets = 3;
+		private const int ConeBoltsPerBurst = 4;
+		private const float ConeDamageMultiplier = 0.4f;
+
+		// Measured on the sprite, in pixels.
+		private static readonly Vector2 GripOnSprite = new Vector2(18f, 86f);
+		private const float GripToHead = 70f;
+
+		public override string Texture => "MjolnirMod/Items/Mjolnir";
+
+		private bool IsRightButton => Projectile.ai[0] == RightButton;
+		private ref float Timer => ref Projectile.ai[1];
+		private bool IsHolding => Timer >= HoldThreshold;
+		private bool BarrierUp => !IsRightButton && IsHolding;
+		private Player Owner => Main.player[Projectile.owner];
+		private Vector2 Aim => Projectile.velocity.SafeNormalize(Vector2.UnitX * Owner.direction);
+		private Vector2 BarrierCenter => Owner.MountedCenter + Aim * BarrierOffset;
+		private Vector2 HeadPosition => Projectile.Center + (Projectile.rotation - MathHelper.PiOver4).ToRotationVector2() * GripToHead * Mjolnir.DrawScale;
+
+		public override void SetStaticDefaults() {
+			ProjectileID.Sets.HeldProjDoesNotUsePlayerGfxOffY[Type] = true;
+		}
+
+		public override void SetDefaults() {
+			Projectile.width = 24;
+			Projectile.height = 24;
+			Projectile.friendly = true;
+			Projectile.DamageType = DamageClass.MeleeNoSpeed;
+			Projectile.penetrate = -1;
+			Projectile.tileCollide = false;
+			Projectile.ignoreWater = true;
+			Projectile.ownerHitCheck = true;
+			Projectile.usesLocalNPCImmunity = true;
+			Projectile.localNPCHitCooldown = 12;
+			// Held projectiles are drawn together with the player instead of in the normal projectile layer.
+			Projectile.hide = true;
+		}
+
+		public override bool ShouldUpdatePosition() => false;
+
+		public override bool? CanCutTiles() => false;
+
+		public override bool? CanDamage() => BarrierUp ? null : false;
+
+		public override void AI() {
+			Player player = Owner;
+			if (!player.active || player.dead || player.noItems || player.CCed) {
+				Projectile.Kill();
+				return;
+			}
+
+			if (Projectile.owner == Main.myPlayer) {
+				UpdateAim(player);
+
+				bool stillHeld = IsRightButton ? player.controlUseTile : player.controlUseItem;
+				if (!stillHeld || player.HeldItem.type != ModContent.ItemType<Mjolnir>()) {
+					if (!IsRightButton && !IsHolding && !stillHeld) {
+						Throw(player);
+					}
+					Projectile.Kill();
+					return;
+				}
+			}
+
+			Timer++;
+			Projectile.timeLeft = 2;
+			UpdateHand(player);
+
+			if (BarrierUp) {
+				UpdateBarrier(player);
+			}
+			else if (IsRightButton && IsHolding) {
+				UpdateCone();
+			}
+		}
+
+		private void UpdateAim(Player player) {
+			Vector2 aim = (Main.MouseWorld - player.MountedCenter).SafeNormalize(Vector2.UnitX * player.direction);
+			// Small aim changes are not worth a network message.
+			if (Vector2.DistanceSquared(aim, Aim) > 0.002f) {
+				Projectile.netUpdate = true;
+			}
+			Projectile.velocity = aim;
+		}
+
+		private void UpdateHand(Player player) {
+			Vector2 aim = Aim;
+			int direction = aim.X >= 0f ? 1 : -1;
+
+			player.ChangeDir(direction);
+			player.heldProj = Projectile.whoAmI;
+			player.itemTime = 2;
+			player.itemAnimation = 2;
+			player.itemRotation = MathF.Atan2(aim.Y * direction, aim.X * direction);
+			player.SetCompositeArmFront(true, Player.CompositeArmStretchAmount.Full, aim.ToRotation() - MathHelper.PiOver2);
+
+			Projectile.Center = player.RotatedRelativePoint(player.MountedCenter, true) + aim * 16f;
+
+			// The hammer points up and to the right on the sprite, hence the extra eighth of a turn.
+			if (BarrierUp) {
+				Projectile.rotation += SpinSpeed * direction;
+			}
+			else {
+				float windUp = IsRightButton ? 0f : -1.9f * direction * MathHelper.Clamp(Timer / 6f, 0f, 1f);
+				Projectile.rotation = aim.ToRotation() + MathHelper.PiOver4 + windUp;
+			}
+		}
+
+		private void Throw(Player player) {
+			Projectile.NewProjectile(Projectile.GetSource_FromThis(), player.MountedCenter, Aim * MjolnirThrown.Speed,
+				ModContent.ProjectileType<MjolnirThrown>(), Projectile.damage, Projectile.knockBack, Projectile.owner);
+			SoundEngine.PlaySound(SoundID.Item1, player.Center);
+		}
+
+		private void UpdateBarrier(Player player) {
+			player.GetModPlayer<MjolnirPlayer>().RaiseBarrier(Aim);
+
+			foreach (Projectile other in Main.ActiveProjectiles) {
+				if (CanDestroy(other) && CircleTouches(BarrierCenter, BarrierRadius, other.Hitbox)
+					&& player.GetModPlayer<MjolnirPlayer>().BarrierCovers(other.Center)) {
+					SpawnSparks(other.Center, 8);
+					SoundEngine.PlaySound(SoundID.NPCHit53 with { Volume = 0.5f, MaxInstances = 3 }, other.Center);
+					// Only the machine that owns a projectile may remove it. For enemy projectiles that is the server.
+					if (other.owner == Main.myPlayer) {
+						other.Kill();
+					}
+				}
+			}
+
+			if (Timer % 14 == 0) {
+				SoundEngine.PlaySound(SoundID.Item7 with { Pitch = 0.3f }, Projectile.Center);
+			}
+			if (Main.rand.NextBool(2)) {
+				SpawnSparks(BarrierCenter + Main.rand.NextVector2CircularEdge(BarrierRadius, BarrierRadius), 1);
+			}
+			Lighting.AddLight(BarrierCenter, 0.35f, 0.75f, 1.1f);
+		}
+
+		private static bool CanDestroy(Projectile other) {
+			return other.hostile && other.damage > 0
+				&& other.width <= LargestDestroyedSize && other.height <= LargestDestroyedSize
+				&& other.velocity.Length() * other.MaxUpdates >= SlowestDestroyedSpeed;
+		}
+
+		private void UpdateCone() {
+			Vector2 head = HeadPosition;
+			Lighting.AddLight(head, 0.5f, 0.9f, 1.3f);
+			SpawnSparks(head, 1);
+
+			int time = (int)Timer - HoldThreshold;
+			if (time % 20 == 0) {
+				SoundEngine.PlaySound(SoundID.Item122 with { Volume = 0.5f, MaxInstances = 2 }, head);
+			}
+			if (time % ConeInterval != 0 || Projectile.owner != Main.myPlayer) {
+				return;
+			}
+
+			// The first bolts seek enemies inside the cone so that it hits reliably. The rest fill the cone.
+			int damage = (int)(Projectile.damage * ConeDamageMultiplier);
+			int bolts = 0;
+			foreach (NPC npc in MjolnirLightning.FindTargets(Projectile, head, ConeRange, ConeMaxTargets, Aim, ConeHalfAngle)) {
+				MjolnirLightning.Strike(Projectile, head, npc.Center, damage);
+				bolts++;
+			}
+			for (; bolts < ConeBoltsPerBurst; bolts++) {
+				Vector2 direction = Aim.RotatedBy(Main.rand.NextFloat(-ConeHalfAngle, ConeHalfAngle));
+				MjolnirLightning.Strike(Projectile, head, head + direction * ConeRange * Main.rand.NextFloat(0.7f, 1f), damage);
+			}
+		}
+
+		private static void SpawnSparks(Vector2 position, int count) {
+			for (int i = 0; i < count; i++) {
+				Dust dust = Dust.NewDustPerfect(position, DustID.Electric, Main.rand.NextVector2Circular(3f, 3f), 0, default, 0.6f);
+				dust.noGravity = true;
+			}
+		}
+
+		private static bool CircleTouches(Vector2 center, float radius, Rectangle box) {
+			Vector2 nearest = Vector2.Clamp(center, box.TopLeft(), box.BottomRight());
+			return Vector2.DistanceSquared(center, nearest) <= radius * radius;
+		}
+
+		public override bool? Colliding(Rectangle projHitbox, Rectangle targetHitbox) => CircleTouches(BarrierCenter, BarrierRadius, targetHitbox);
+
+		public override void ModifyHitNPC(NPC target, ref NPC.HitModifiers modifiers) {
+			modifiers.SourceDamage *= BarrierDamageMultiplier;
+			// Always push enemies away from the player, whichever way the hammer is turning.
+			modifiers.HitDirectionOverride = target.Center.X >= Owner.Center.X ? 1 : -1;
+		}
+
+		public override bool PreDraw(ref Color lightColor) {
+			Texture2D hammer = TextureAssets.Projectile[Type].Value;
+			Vector2 position = Projectile.Center - Main.screenPosition;
+
+			if (BarrierUp) {
+				Texture2D barrier = ModContent.Request<Texture2D>("MjolnirMod/Projectiles/MjolnirBarrier").Value;
+				float raised = MathHelper.Clamp((Timer - HoldThreshold) / 8f, 0f, 1f);
+				float scale = BarrierRadius / (barrier.Width * 0.43f) * MathHelper.Lerp(0.5f, 1f, raised);
+				Vector2 barrierPosition = BarrierCenter - Main.screenPosition;
+				Color glow = new Color(255, 255, 255, 0) * raised;
+				Main.EntitySpriteDraw(barrier, barrierPosition, null, glow * 0.8f, Projectile.rotation * 0.6f, barrier.Size() / 2f, scale, SpriteEffects.None);
+				Main.EntitySpriteDraw(barrier, barrierPosition, null, glow * 0.35f, -Projectile.rotation * 0.4f, barrier.Size() / 2f, scale * 0.8f, SpriteEffects.FlipHorizontally);
+
+				// Fading copies behind the hammer sell the speed of the spin.
+				for (int i = 7; i > 0; i--) {
+					Color trail = new Color(110, 200, 255, 0) * (0.5f * (1f - i / 8f));
+					Main.EntitySpriteDraw(hammer, position, null, trail, Projectile.rotation - i * 0.32f * Owner.direction, GripOnSprite, Mjolnir.DrawScale, SpriteEffects.None);
+				}
+			}
+
+			Main.EntitySpriteDraw(hammer, position, null, lightColor, Projectile.rotation, GripOnSprite, Mjolnir.DrawScale, SpriteEffects.None);
+
+			if (IsRightButton && IsHolding) {
+				Main.EntitySpriteDraw(hammer, position, null, new Color(90, 170, 255, 0) * Main.rand.NextFloat(0.3f, 0.7f), Projectile.rotation, GripOnSprite, Mjolnir.DrawScale, SpriteEffects.None);
+			}
+			return false;
+		}
+	}
+}
