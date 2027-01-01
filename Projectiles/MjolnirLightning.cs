@@ -9,7 +9,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.Utilities;
 
-namespace MjolnirMod.Projectiles
+namespace Mjolnir.Projectiles
 {
 	/// <summary>
 	/// A single instant bolt. It never moves: its position is where the bolt starts and its velocity is the whole
@@ -22,7 +22,7 @@ namespace MjolnirMod.Projectiles
 		private const float HitWidth = 18f;
 		private const float SegmentLength = 18f;
 
-		public override string Texture => "MjolnirMod/Projectiles/LightningSegment";
+		public override string Texture => "Mjolnir/Projectiles/LightningSegment";
 
 		private Vector2 Start => Projectile.Center;
 		private Vector2 End => Projectile.Center + Projectile.velocity;

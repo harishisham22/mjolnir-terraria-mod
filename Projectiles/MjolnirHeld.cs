@@ -1,15 +1,15 @@
 using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using MjolnirMod.Items;
-using MjolnirMod.Players;
+using Mjolnir.Items;
+using Mjolnir.Players;
 using Terraria;
 using Terraria.Audio;
 using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
 
-namespace MjolnirMod.Projectiles
+namespace Mjolnir.Projectiles
 {
 	/// <summary>
 	/// Mjolnir while it is in the player's hand.
@@ -43,7 +43,7 @@ namespace MjolnirMod.Projectiles
 		private static readonly Vector2 GripOnSprite = new Vector2(18f, 86f);
 		private const float GripToHead = 70f;
 
-		public override string Texture => "MjolnirMod/Items/Mjolnir";
+		public override string Texture => "Mjolnir/Items/MjolnirItem";
 
 		private bool IsRightButton => Projectile.ai[0] == RightButton;
 		private ref float Timer => ref Projectile.ai[1];
@@ -52,7 +52,7 @@ namespace MjolnirMod.Projectiles
 		private Player Owner => Main.player[Projectile.owner];
 		private Vector2 Aim => Projectile.velocity.SafeNormalize(Vector2.UnitX * Owner.direction);
 		private Vector2 BarrierCenter => Owner.MountedCenter + Aim * BarrierOffset;
-		private Vector2 HeadPosition => Projectile.Center + (Projectile.rotation - MathHelper.PiOver4).ToRotationVector2() * GripToHead * Mjolnir.DrawScale;
+		private Vector2 HeadPosition => Projectile.Center + (Projectile.rotation - MathHelper.PiOver4).ToRotationVector2() * GripToHead * MjolnirItem.DrawScale;
 
 		public override void SetStaticDefaults() {
 			ProjectileID.Sets.HeldProjDoesNotUsePlayerGfxOffY[Type] = true;
@@ -90,7 +90,7 @@ namespace MjolnirMod.Projectiles
 				UpdateAim(player);
 
 				bool stillHeld = IsRightButton ? player.controlUseTile : player.controlUseItem;
-				if (!stillHeld || player.HeldItem.type != ModContent.ItemType<Mjolnir>()) {
+				if (!stillHeld || player.HeldItem.type != ModContent.ItemType<MjolnirItem>()) {
 					if (!IsRightButton && !IsHolding && !stillHeld) {
 						Throw(player);
 					}
@@ -230,7 +230,7 @@ namespace MjolnirMod.Projectiles
 			Vector2 position = Projectile.Center - Main.screenPosition;
 
 			if (BarrierUp) {
-				Texture2D barrier = ModContent.Request<Texture2D>("MjolnirMod/Projectiles/MjolnirBarrier").Value;
+				Texture2D barrier = ModContent.Request<Texture2D>("Mjolnir/Projectiles/MjolnirBarrier").Value;
 				float raised = MathHelper.Clamp((Timer - HoldThreshold) / 8f, 0f, 1f);
 				float scale = BarrierRadius / (barrier.Width * 0.43f) * MathHelper.Lerp(0.5f, 1f, raised);
 				Vector2 barrierPosition = BarrierCenter - Main.screenPosition;
@@ -241,14 +241,14 @@ namespace MjolnirMod.Projectiles
 				// Fading copies behind the hammer sell the speed of the spin.
 				for (int i = 7; i > 0; i--) {
 					Color trail = new Color(110, 200, 255, 0) * (0.5f * (1f - i / 8f));
-					Main.EntitySpriteDraw(hammer, position, null, trail, Projectile.rotation - i * 0.32f * Owner.direction, GripOnSprite, Mjolnir.DrawScale, SpriteEffects.None);
+					Main.EntitySpriteDraw(hammer, position, null, trail, Projectile.rotation - i * 0.32f * Owner.direction, GripOnSprite, MjolnirItem.DrawScale, SpriteEffects.None);
 				}
 			}
 
-			Main.EntitySpriteDraw(hammer, position, null, lightColor, Projectile.rotation, GripOnSprite, Mjolnir.DrawScale, SpriteEffects.None);
+			Main.EntitySpriteDraw(hammer, position, null, lightColor, Projectile.rotation, GripOnSprite, MjolnirItem.DrawScale, SpriteEffects.None);
 
 			if (IsRightButton && IsHolding) {
-				Main.EntitySpriteDraw(hammer, position, null, new Color(90, 170, 255, 0) * Main.rand.NextFloat(0.3f, 0.7f), Projectile.rotation, GripOnSprite, Mjolnir.DrawScale, SpriteEffects.None);
+				Main.EntitySpriteDraw(hammer, position, null, new Color(90, 170, 255, 0) * Main.rand.NextFloat(0.3f, 0.7f), Projectile.rotation, GripOnSprite, MjolnirItem.DrawScale, SpriteEffects.None);
 			}
 			return false;
 		}

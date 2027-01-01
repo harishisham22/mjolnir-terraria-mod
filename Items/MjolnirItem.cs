@@ -1,17 +1,17 @@
 using Microsoft.Xna.Framework;
-using MjolnirMod.Projectiles;
+using Mjolnir.Projectiles;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 
-namespace MjolnirMod.Items
+namespace Mjolnir.Items
 {
 	/// <summary>
 	/// The item only decides what a click starts. While the hammer is in hand, <see cref="MjolnirHeld"/> tells
 	/// taps from holds; once thrown, <see cref="MjolnirThrown"/> takes over until it is recalled.
 	/// </summary>
-	public class Mjolnir : ModItem
+	public class MjolnirItem : ModItem
 	{
 		/// <summary>The sprite keeps the full detail of the reference art, so it is drawn smaller than its texture.</summary>
 		public const float DrawScale = 0.65f;

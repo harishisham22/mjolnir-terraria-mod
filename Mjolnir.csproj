@@ -2,8 +2,8 @@
   <!-- tModLoader creates tModLoader.targets in the ModSources folder that this folder must sit in. -->
   <Import Project="..\tModLoader.targets" />
   <PropertyGroup>
-    <AssemblyName>MjolnirMod</AssemblyName>
-    <RootNamespace>MjolnirMod</RootNamespace>
+    <AssemblyName>Mjolnir</AssemblyName>
+    <RootNamespace>Mjolnir</RootNamespace>
     <LangVersion>latest</LangVersion>
   </PropertyGroup>
 </Project>

@@ -2,7 +2,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
 
-namespace MjolnirMod.Players
+namespace Mjolnir.Players
 {
 	/// <summary>Protects a player who is spinning Mjolnir from anything on the side they are facing the barrier.</summary>
 	public class MjolnirPlayer : ModPlayer

@@ -1,13 +1,13 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using MjolnirMod.Items;
+using Mjolnir.Items;
 using Terraria;
 using Terraria.Audio;
 using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
 
-namespace MjolnirMod.Projectiles
+namespace Mjolnir.Projectiles
 {
 	/// <summary>
 	/// Mjolnir after it is thrown. It flies straight through enemies, stops at the first block or at the edge of the
@@ -39,7 +39,7 @@ namespace MjolnirMod.Projectiles
 			Returning
 		}
 
-		public override string Texture => "MjolnirMod/Items/Mjolnir";
+		public override string Texture => "Mjolnir/Items/MjolnirItem";
 
 		private State CurrentState {
 			get => (State)(int)Projectile.ai[0];
@@ -216,13 +216,13 @@ namespace MjolnirMod.Projectiles
 					}
 					Color trail = new Color(90, 180, 255, 0) * (0.45f * (1f - i / (float)Projectile.oldPos.Length));
 					Main.EntitySpriteDraw(hammer, Projectile.oldPos[i] + Projectile.Size / 2f - Main.screenPosition, null, trail,
-						Projectile.oldRot[i], HeadOnSprite, Mjolnir.DrawScale, SpriteEffects.None);
+						Projectile.oldRot[i], HeadOnSprite, MjolnirItem.DrawScale, SpriteEffects.None);
 				}
 			}
 
 			Vector2 position = Projectile.Center - Main.screenPosition;
-			Main.EntitySpriteDraw(hammer, position, null, Color.Lerp(lightColor, Color.White, 0.5f), Projectile.rotation, HeadOnSprite, Mjolnir.DrawScale, SpriteEffects.None);
-			Main.EntitySpriteDraw(hammer, position, null, new Color(80, 160, 255, 0) * Main.rand.NextFloat(0.15f, 0.45f), Projectile.rotation, HeadOnSprite, Mjolnir.DrawScale, SpriteEffects.None);
+			Main.EntitySpriteDraw(hammer, position, null, Color.Lerp(lightColor, Color.White, 0.5f), Projectile.rotation, HeadOnSprite, MjolnirItem.DrawScale, SpriteEffects.None);
+			Main.EntitySpriteDraw(hammer, position, null, new Color(80, 160, 255, 0) * Main.rand.NextFloat(0.15f, 0.45f), Projectile.rotation, HeadOnSprite, MjolnirItem.DrawScale, SpriteEffects.None);
 			return false;
 		}
 	}
