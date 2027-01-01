@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Mjolnir.Items;
 using Mjolnir.Players;
+using ReLogic.Content;
 using Terraria;
 using Terraria.Audio;
 using Terraria.GameContent;
@@ -24,15 +25,15 @@ namespace Mjolnir.Projectiles
 		/// <summary>How long a button must be held before it stops counting as a click.</summary>
 		public const int HoldThreshold = 12;
 
-		private const float BarrierRadius = 74f;
-		private const float BarrierOffset = 24f;
+		private const float BarrierRadius = 54f;
+		private const float BarrierOffset = 16f;
 		private const float BarrierDamageMultiplier = 0.5f;
 		private const float SpinSpeed = 0.5f;
 		// Projectiles larger or slower than this are usually beams or boss parts. They are blocked, not destroyed.
 		private const int LargestDestroyedSize = 80;
 		private const float SlowestDestroyedSpeed = 1.5f;
 
-		private const float ConeRange = 460f;
+		private const float ConeRange = 920f;
 		private const float ConeHalfAngle = 0.4f;
 		private const int ConeInterval = 5;
 		private const int ConeMaxTargets = 3;
@@ -40,8 +41,12 @@ namespace Mjolnir.Projectiles
 		private const float ConeDamageMultiplier = 0.4f;
 
 		// Measured on the sprite, in pixels.
-		private static readonly Vector2 GripOnSprite = new Vector2(18f, 86f);
-		private const float GripToHead = 70f;
+		private static readonly Vector2 GripOnSprite = new Vector2(22f, 62f);
+		private const float GripToHead = 56f;
+		private const float SpinRadiusOnSprite = 53f;
+
+		// Slightly see-through, so the player stays visible behind the spin.
+		private const float SpinOpacity = 0.85f;
 
 		public override string Texture => "Mjolnir/Items/MjolnirItem";
 
@@ -131,7 +136,7 @@ namespace Mjolnir.Projectiles
 			player.itemRotation = MathF.Atan2(aim.Y * direction, aim.X * direction);
 			player.SetCompositeArmFront(true, Player.CompositeArmStretchAmount.Full, aim.ToRotation() - MathHelper.PiOver2);
 
-			Projectile.Center = player.RotatedRelativePoint(player.MountedCenter, true) + aim * 16f;
+			Projectile.Center = player.RotatedRelativePoint(player.MountedCenter, true) + aim * 12f;
 
 			// The hammer points up and to the right on the sprite, hence the extra eighth of a turn.
 			if (BarrierUp) {
@@ -226,31 +231,35 @@ namespace Mjolnir.Projectiles
 		}
 
 		public override bool PreDraw(ref Color lightColor) {
-			Texture2D hammer = TextureAssets.Projectile[Type].Value;
-			Vector2 position = Projectile.Center - Main.screenPosition;
-
 			if (BarrierUp) {
-				Texture2D barrier = ModContent.Request<Texture2D>("Mjolnir/Projectiles/MjolnirBarrier").Value;
-				float raised = MathHelper.Clamp((Timer - HoldThreshold) / 8f, 0f, 1f);
-				float scale = BarrierRadius / (barrier.Width * 0.43f) * MathHelper.Lerp(0.5f, 1f, raised);
-				Vector2 barrierPosition = BarrierCenter - Main.screenPosition;
-				Color glow = new Color(255, 255, 255, 0) * raised;
-				Main.EntitySpriteDraw(barrier, barrierPosition, null, glow * 0.8f, Projectile.rotation * 0.6f, barrier.Size() / 2f, scale, SpriteEffects.None);
-				Main.EntitySpriteDraw(barrier, barrierPosition, null, glow * 0.35f, -Projectile.rotation * 0.4f, barrier.Size() / 2f, scale * 0.8f, SpriteEffects.FlipHorizontally);
-
-				// Fading copies behind the hammer sell the speed of the spin.
-				for (int i = 7; i > 0; i--) {
-					Color trail = new Color(110, 200, 255, 0) * (0.5f * (1f - i / 8f));
-					Main.EntitySpriteDraw(hammer, position, null, trail, Projectile.rotation - i * 0.32f * Owner.direction, GripOnSprite, MjolnirItem.DrawScale, SpriteEffects.None);
-				}
+				DrawSpin(lightColor);
+				return false;
 			}
 
+			Texture2D hammer = TextureAssets.Projectile[Type].Value;
+			Vector2 position = Projectile.Center - Main.screenPosition;
 			Main.EntitySpriteDraw(hammer, position, null, lightColor, Projectile.rotation, GripOnSprite, MjolnirItem.DrawScale, SpriteEffects.None);
 
 			if (IsRightButton && IsHolding) {
 				Main.EntitySpriteDraw(hammer, position, null, new Color(90, 170, 255, 0) * Main.rand.NextFloat(0.3f, 0.7f), Projectile.rotation, GripOnSprite, MjolnirItem.DrawScale, SpriteEffects.None);
 			}
 			return false;
+		}
+
+		// The spin is one picture of the hammer with its motion blur, turned around the middle of the blur.
+		private void DrawSpin(Color lightColor) {
+			Texture2D spin = ModContent.Request<Texture2D>("Mjolnir/Projectiles/MjolnirSpin", AssetRequestMode.ImmediateLoad).Value;
+			Vector2 position = BarrierCenter - Main.screenPosition;
+			float raised = MathHelper.Clamp((Timer - HoldThreshold) / 6f, 0f, 1f);
+			float scale = BarrierRadius / SpinRadiusOnSprite * MathHelper.Lerp(0.6f, 1f, raised);
+			// The blur trails behind a clockwise spin, so facing left needs the mirror image.
+			SpriteEffects effects = Owner.direction == 1 ? SpriteEffects.None : SpriteEffects.FlipHorizontally;
+
+			Color color = Color.Lerp(lightColor, Color.White, 0.6f) * (raised * SpinOpacity);
+			Main.EntitySpriteDraw(spin, position, null, color, Projectile.rotation, spin.Size() / 2f, scale, effects);
+			// A flickering additive layer makes the lightning on the sprite look alive.
+			Color flicker = new Color(80, 190, 255, 0) * (raised * Main.rand.NextFloat(0.1f, 0.35f));
+			Main.EntitySpriteDraw(spin, position, null, flicker, Projectile.rotation, spin.Size() / 2f, scale, effects);
 		}
 	}
 }

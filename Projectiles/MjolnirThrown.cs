@@ -30,7 +30,7 @@ namespace Mjolnir.Projectiles
 		private const int LightningTargets = 3;
 		private const float LightningDamageMultiplier = 0.4f;
 
-		private static readonly Vector2 HeadOnSprite = new Vector2(67f, 36f);
+		private static readonly Vector2 HeadOnSprite = new Vector2(62f, 22f);
 
 		private enum State
 		{
@@ -56,8 +56,8 @@ namespace Mjolnir.Projectiles
 		}
 
 		public override void SetDefaults() {
-			Projectile.width = 42;
-			Projectile.height = 42;
+			Projectile.width = 38;
+			Projectile.height = 38;
 			Projectile.friendly = true;
 			Projectile.DamageType = DamageClass.MeleeNoSpeed;
 			Projectile.penetrate = -1;
