@@ -13,8 +13,11 @@ namespace Mjolnir.Items
 	/// </summary>
 	public class MjolnirItem : ModItem
 	{
-		/// <summary>The sprite keeps the full detail of the reference art, so it is drawn smaller than its texture.</summary>
-		public const float DrawScale = 0.65f;
+		/// <summary>
+		/// Draws the hammer about 40 pixels wide, close to the Paladin's Hammer. The texture is twice that size so that
+		/// it stays sharp when the player zooms in.
+		/// </summary>
+		public const float DrawScale = 0.5f;
 
 		public override void SetStaticDefaults() {
 			// Holding right click keeps trying to use the item, so a recall flows straight into the lightning cone.
@@ -22,8 +25,8 @@ namespace Mjolnir.Items
 		}
 
 		public override void SetDefaults() {
-			Item.width = 48;
-			Item.height = 48;
+			Item.width = 40;
+			Item.height = 40;
 			Item.scale = DrawScale;
 
 			Item.damage = 160;

@@ -21,6 +21,8 @@ namespace Mjolnir.Projectiles
 		private const int DamageTime = 4;
 		private const float HitWidth = 18f;
 		private const float SegmentLength = 18f;
+		private const float LightSpacing = 80f;
+		private const float LongestFork = 140f;
 
 		public override string Texture => "Mjolnir/Projectiles/LightningSegment";
 
@@ -28,7 +30,7 @@ namespace Mjolnir.Projectiles
 		private Vector2 End => Projectile.Center + Projectile.velocity;
 
 		public override void SetStaticDefaults() {
-			ProjectileID.Sets.DrawScreenCheckFluff[Type] = 600;
+			ProjectileID.Sets.DrawScreenCheckFluff[Type] = 1000;
 		}
 
 		public override void SetDefaults() {
@@ -94,8 +96,9 @@ namespace Mjolnir.Projectiles
 		public override bool? CanDamage() => Projectile.timeLeft > Lifetime - DamageTime ? null : false;
 
 		public override void AI() {
-			for (float along = 0f; along <= 1f; along += 0.25f) {
-				Lighting.AddLight(Vector2.Lerp(Start, End, along), 0.3f, 0.6f, 0.9f);
+			int lights = (int)(Projectile.velocity.Length() / LightSpacing) + 1;
+			for (int i = 0; i <= lights; i++) {
+				Lighting.AddLight(Vector2.Lerp(Start, End, i / (float)lights), 0.3f, 0.6f, 0.9f);
 			}
 		}
 
@@ -120,7 +123,8 @@ namespace Mjolnir.Projectiles
 
 			if (Projectile.velocity.Length() > 90f) {
 				Vector2 fork = Vector2.Lerp(Start, End, random.NextFloat(0.3f, 0.7f));
-				Vector2 branch = Projectile.velocity.RotatedBy(random.NextFloat(0.4f, 0.9f) * (random.NextBool() ? 1 : -1)) * 0.3f;
+				float branchLength = MathF.Min(Projectile.velocity.Length() * 0.3f, LongestFork);
+				Vector2 branch = Projectile.velocity.SafeNormalize(Vector2.UnitX).RotatedBy(random.NextFloat(0.4f, 0.9f) * (random.NextBool() ? 1 : -1)) * branchLength;
 				DrawBolt(random, fork, fork + branch, fade, 0.6f);
 			}
 			return false;

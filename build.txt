@@ -1,5 +1,5 @@
 displayName = Mjolnir
 author = maur maur
-version = 1.0
+version = 1.1
 homepage = https://github.com/harishisham22/mjolnir-terraria-mod
 buildIgnore = *.csproj, *.user, *.sln, obj\*, bin\*, .vs\*, .vscode\*, Properties\*
