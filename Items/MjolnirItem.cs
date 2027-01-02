@@ -52,7 +52,7 @@ namespace Mjolnir.Items
 				return false;
 			}
 
-			// The storm can be called whether or not the hammer is in hand.
+			// The storm can be summoned whether or not the hammer is in hand.
 			if (player.altFunctionUse == 2 || player.ownedProjectileCounts[ModContent.ProjectileType<MjolnirThrown>()] == 0) {
 				return true;
 			}
@@ -65,16 +65,8 @@ namespace Mjolnir.Items
 		}
 
 		public override bool Shoot(Player player, EntitySource_ItemUse_WithAmmo source, Vector2 position, Vector2 velocity, int type, int damage, float knockback) {
-			if (player.altFunctionUse != 2) {
-				Projectile.NewProjectile(source, position, velocity, type, damage, knockback, player.whoAmI, MjolnirHeld.Attacking);
-				return false;
-			}
-
-			MjolnirStormCloud.Summon(player, source, Main.MouseWorld, damage, knockback);
-			if (player.ownedProjectileCounts[ModContent.ProjectileType<MjolnirThrown>()] == 0) {
-				Vector2 raised = new Vector2(0.35f * player.direction, -1f);
-				Projectile.NewProjectile(source, position, raised, type, 0, 0f, player.whoAmI, MjolnirHeld.Summoning);
-			}
+			float button = player.altFunctionUse == 2 ? MjolnirHeld.RightButton : MjolnirHeld.LeftButton;
+			Projectile.NewProjectile(source, position, velocity, type, damage, knockback, player.whoAmI, button);
 			return false;
 		}
 

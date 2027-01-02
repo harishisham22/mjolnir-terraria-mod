@@ -73,12 +73,19 @@ namespace Mjolnir.Projectiles
 			Projectile.NewProjectile(source.GetSource_FromThis(), from, bolt, ModContent.ProjectileType<MjolnirLightning>(), damage, 1.5f, source.owner, thickness);
 		}
 
-		/// <summary>The nearest enemies in clear view.</summary>
-		public static List<NPC> FindTargets(Projectile source, Vector2 from, float range, int count) {
+		/// <summary>The nearest enemies in clear view, optionally only those inside a cone.</summary>
+		public static List<NPC> FindTargets(Projectile source, Vector2 from, float range, int count, Vector2? coneDirection = null, float coneHalfAngle = MathHelper.Pi) {
 			List<NPC> targets = new List<NPC>();
 			foreach (NPC npc in Main.ActiveNPCs) {
-				if (npc.CanBeChasedBy(source) && npc.DistanceSQ(from) <= range * range
-					&& Collision.CanHitLine(from, 1, 1, npc.position, npc.width, npc.height)) {
+				Vector2 offset = npc.Center - from;
+				if (!npc.CanBeChasedBy(source) || offset.LengthSquared() > range * range) {
+					continue;
+				}
+				if (coneDirection is Vector2 direction
+					&& MathF.Abs(MathHelper.WrapAngle(offset.ToRotation() - direction.ToRotation())) > coneHalfAngle) {
+					continue;
+				}
+				if (Collision.CanHitLine(from, 1, 1, npc.position, npc.width, npc.height)) {
 					targets.Add(npc);
 				}
 			}

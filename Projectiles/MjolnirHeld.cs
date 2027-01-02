@@ -14,13 +14,15 @@ namespace Mjolnir.Projectiles
 {
 	/// <summary>
 	/// Mjolnir while it is in the player's hand.
-	/// Attacking: released early it is thrown, held longer it spins into a barrier.
-	/// Summoning: it is raised to the sky for a moment while the storm cloud forms.
+	/// Left button: released early it is thrown, held longer it spins into a barrier.
+	/// Right button: released early it is raised to summon a storm cloud, held longer it fires a cone of lightning.
+	/// The right button also works while the hammer is thrown, but only to summon the cloud.
 	/// </summary>
 	public class MjolnirHeld : ModProjectile
 	{
-		public const float Attacking = 0f;
-		public const float Summoning = 1f;
+		public const float LeftButton = 0f;
+		public const float RightButton = 1f;
+		private const float Summoning = 2f;
 
 		/// <summary>How long the button must be held before it stops counting as a click.</summary>
 		public const int HoldThreshold = 12;
@@ -32,6 +34,13 @@ namespace Mjolnir.Projectiles
 		// Projectiles larger or slower than this are usually beams or boss parts. They are blocked, not destroyed.
 		private const int LargestDestroyedSize = 80;
 		private const float SlowestDestroyedSpeed = 1.5f;
+
+		private const float ConeRange = 920f;
+		private const float ConeHalfAngle = 0.4f;
+		private const int ConeInterval = 5;
+		private const int ConeMaxTargets = 3;
+		private const int ConeBoltsPerBurst = 4;
+		private const float ConeDamageMultiplier = 0.4f;
 
 		private const int SummonTime = 24;
 
@@ -45,10 +54,13 @@ namespace Mjolnir.Projectiles
 
 		public override string Texture => "Mjolnir/Items/MjolnirItem";
 
+		private bool IsRightButton => Projectile.ai[0] == RightButton;
 		private bool IsSummoning => Projectile.ai[0] == Summoning;
 		private ref float Timer => ref Projectile.ai[1];
 		private bool IsHolding => Timer >= HoldThreshold;
-		private bool BarrierUp => !IsSummoning && IsHolding;
+		private bool BarrierUp => Projectile.ai[0] == LeftButton && IsHolding;
+		private bool InHand => Owner.ownedProjectileCounts[ModContent.ProjectileType<MjolnirThrown>()] == 0;
+		private bool IsCasting => IsRightButton && IsHolding && InHand;
 		private Player Owner => Main.player[Projectile.owner];
 		private Vector2 Aim => Projectile.velocity.SafeNormalize(Vector2.UnitX * Owner.direction);
 		private Vector2 BarrierCenter => Owner.MountedCenter + Aim * BarrierOffset;
@@ -95,13 +107,22 @@ namespace Mjolnir.Projectiles
 			else if (Projectile.owner == Main.myPlayer) {
 				UpdateAim(player);
 
-				bool stillHeld = player.controlUseItem;
+				bool stillHeld = IsRightButton ? player.controlUseTile : player.controlUseItem;
 				if (!stillHeld || player.HeldItem.type != ModContent.ItemType<MjolnirItem>()) {
-					if (!IsHolding && !stillHeld) {
+					bool clicked = !stillHeld && !IsHolding;
+					if (clicked && IsRightButton) {
+						MjolnirStormCloud.Summon(player, Projectile.GetSource_FromThis(), Main.MouseWorld, Projectile.damage, Projectile.knockBack);
+					}
+					else if (clicked) {
 						Throw(player);
 					}
-					Projectile.Kill();
-					return;
+
+					// Only a hammer in hand can be raised. Without one, the player is free to recall it right away.
+					if (!clicked || !IsRightButton || !InHand) {
+						Projectile.Kill();
+						return;
+					}
+					RaiseHammer(player);
 				}
 			}
 
@@ -111,6 +132,9 @@ namespace Mjolnir.Projectiles
 
 			if (BarrierUp) {
 				UpdateBarrier(player);
+			}
+			else if (IsCasting) {
+				UpdateCone();
 			}
 			else if (IsSummoning) {
 				SpawnSparks(HeadPosition, 2);
@@ -145,9 +169,16 @@ namespace Mjolnir.Projectiles
 				Projectile.rotation += SpinSpeed * direction;
 			}
 			else {
-				float windUp = IsSummoning ? 0f : -1.9f * direction * MathHelper.Clamp(Timer / 6f, 0f, 1f);
+				float windUp = IsRightButton || IsSummoning ? 0f : -1.9f * direction * MathHelper.Clamp(Timer / 6f, 0f, 1f);
 				Projectile.rotation = aim.ToRotation() + MathHelper.PiOver4 + windUp;
 			}
+		}
+
+		private void RaiseHammer(Player player) {
+			Projectile.ai[0] = Summoning;
+			Timer = 0f;
+			Projectile.velocity = new Vector2(0.35f * player.direction, -1f);
+			Projectile.netUpdate = true;
 		}
 
 		private void Throw(Player player) {
@@ -186,6 +217,32 @@ namespace Mjolnir.Projectiles
 				&& other.velocity.Length() * other.MaxUpdates >= SlowestDestroyedSpeed;
 		}
 
+		private void UpdateCone() {
+			Vector2 head = HeadPosition;
+			Lighting.AddLight(head, 0.5f, 0.9f, 1.3f);
+			SpawnSparks(head, 1);
+
+			int time = (int)Timer - HoldThreshold;
+			if (time % 20 == 0) {
+				SoundEngine.PlaySound(SoundID.Item122 with { Volume = 0.5f, MaxInstances = 2 }, head);
+			}
+			if (time % ConeInterval != 0 || Projectile.owner != Main.myPlayer) {
+				return;
+			}
+
+			// The first bolts seek enemies inside the cone so that it hits reliably. The rest fill the cone.
+			int damage = (int)(Projectile.damage * ConeDamageMultiplier);
+			int bolts = 0;
+			foreach (NPC npc in MjolnirLightning.FindTargets(Projectile, head, ConeRange, ConeMaxTargets, Aim, ConeHalfAngle)) {
+				MjolnirLightning.Strike(Projectile, head, npc.Center, damage);
+				bolts++;
+			}
+			for (; bolts < ConeBoltsPerBurst; bolts++) {
+				Vector2 direction = Aim.RotatedBy(Main.rand.NextFloat(-ConeHalfAngle, ConeHalfAngle));
+				MjolnirLightning.Strike(Projectile, head, head + direction * ConeRange * Main.rand.NextFloat(0.7f, 1f), damage);
+			}
+		}
+
 		private static void SpawnSparks(Vector2 position, int count) {
 			for (int i = 0; i < count; i++) {
 				Dust dust = Dust.NewDustPerfect(position, DustID.Electric, Main.rand.NextVector2Circular(3f, 3f), 0, default, 0.6f);
@@ -212,11 +269,15 @@ namespace Mjolnir.Projectiles
 				return false;
 			}
 
+			if (!InHand) {
+				return false;
+			}
+
 			Texture2D hammer = TextureAssets.Projectile[Type].Value;
 			Vector2 position = Projectile.Center - Main.screenPosition;
 			Main.EntitySpriteDraw(hammer, position, null, lightColor, Projectile.rotation, GripOnSprite, MjolnirItem.DrawScale, SpriteEffects.None);
 
-			if (IsSummoning) {
+			if (IsCasting || IsSummoning) {
 				Main.EntitySpriteDraw(hammer, position, null, new Color(90, 170, 255, 0) * Main.rand.NextFloat(0.3f, 0.7f), Projectile.rotation, GripOnSprite, MjolnirItem.DrawScale, SpriteEffects.None);
 			}
 			return false;
