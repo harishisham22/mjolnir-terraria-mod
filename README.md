@@ -7,7 +7,7 @@ A tModLoader (1.4.4) mod that adds Mjolnir, a throwable melee hammer inspired by
 | Left click | Throws the hammer. It ignores gravity, passes through enemies and fires lightning the whole time. It stays at the first block it hits, and comes back by itself once it is about 125 blocks away from you. |
 | Left click again | Calls the hammer back, through walls if needed. |
 | Hold left click | Spins the hammer into a barrier facing the cursor. It destroys enemy projectiles, blocks boss beams, halves contact damage from that side, and hurts enemies that touch it. |
-| Right click | Summons a storm cloud at the cursor that strikes the area below it twice a second. It lasts 10 minutes, like a Lunar Portal. Summoning another one replaces it. Works while the hammer is away. |
+| Right click | Summons a storm cloud at the cursor that strikes up to two enemies below it, twice a second. With no enemies below, it only rains. It lasts 10 minutes, like a Lunar Portal. Summoning another one replaces it. Works while the hammer is away. |
 | Hold right click | Fires a cone of lightning from the hammer, about 57 blocks long. Needs the hammer in hand, and leaves the storm cloud alone. |
 
 Crafted at the Ancient Manipulator from 1 Paladin's Hammer, 10 Solar Fragments and 12 Luminite Bars.

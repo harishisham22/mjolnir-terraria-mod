@@ -11,7 +11,7 @@ using Terraria.ModLoader;
 namespace Mjolnir.Projectiles
 {
 	/// <summary>
-	/// A storm cloud that hangs where it was summoned and strikes the ground below it. Each player has one at a time.
+	/// A storm cloud that hangs where it was summoned and strikes enemies that come below it. Each player has one at a time.
 	/// </summary>
 	public class MjolnirStormCloud : ModProjectile
 	{
@@ -38,6 +38,8 @@ namespace Mjolnir.Projectiles
 		private const int MaxLift = 40;
 
 		private ref float Age => ref Projectile.localAI[0];
+		private ref float LastStrike => ref Projectile.localAI[1];
+		private ref float StrikeCount => ref Projectile.localAI[2];
 
 		public override void SetStaticDefaults() {
 			Main.projFrames[Type] = FrameCount;
@@ -91,30 +93,34 @@ namespace Mjolnir.Projectiles
 			Projectile.frame = (int)(Age / TicksPerFrame) % FrameCount;
 			Lighting.AddLight(Projectile.Center, 0.15f, 0.25f, 0.4f);
 
-			if (Age % StrikeInterval == 0f) {
-				if (Age % (StrikeInterval * 2) == 0f) {
-					SoundEngine.PlaySound(SoundID.Item122 with { Volume = 0.25f, MaxInstances = 2 }, Projectile.Center);
-				}
-				if (Projectile.owner == Main.myPlayer) {
-					StrikeBelow();
-				}
+			if (Age >= FadeInTime && Age >= LastStrike + StrikeInterval) {
+				StrikeEnemiesBelow();
 			}
 		}
 
-		private void StrikeBelow() {
-			int damage = (int)(Projectile.damage * StrikeDamageMultiplier);
+		// Runs on every machine so that all players see the flash. Only the owner creates the bolts.
+		private void StrikeEnemiesBelow() {
 			int bolts = 0;
 			foreach (NPC npc in Main.ActiveNPCs) {
 				if (bolts == BoltsPerStrike) {
 					break;
 				}
-				if (npc.CanBeChasedBy(Projectile) && IsBelow(npc)) {
-					StrikeAt(npc.Center.X, damage);
-					bolts++;
+				if (!npc.CanBeChasedBy(Projectile) || !IsBelow(npc)) {
+					continue;
+				}
+
+				bolts++;
+				if (Projectile.owner == Main.myPlayer) {
+					Vector2 from = new Vector2(npc.Center.X, Projectile.Center.Y);
+					MjolnirLightning.Strike(Projectile, from, from + new Vector2(0f, StrikeDepth), (int)(Projectile.damage * StrikeDamageMultiplier), BoltThickness);
 				}
 			}
-			for (; bolts < BoltsPerStrike; bolts++) {
-				StrikeAt(Main.rand.NextFloat(Projectile.Left.X, Projectile.Right.X), damage);
+
+			// With nobody below, the cloud only rains and is ready to strike at once.
+			if (bolts > 0) {
+				LastStrike = Age;
+				StrikeCount++;
+				SoundEngine.PlaySound(SoundID.Item122 with { Volume = 0.3f, MaxInstances = 2 }, Projectile.Center);
 			}
 		}
 
@@ -122,11 +128,6 @@ namespace Mjolnir.Projectiles
 			return npc.Center.X > Projectile.Left.X && npc.Center.X < Projectile.Right.X
 				&& npc.Bottom.Y > Projectile.Center.Y && npc.Top.Y < Projectile.Center.Y + StrikeDepth
 				&& Collision.CanHitLine(new Vector2(npc.Center.X, Projectile.Center.Y), 1, 1, npc.position, npc.width, npc.height);
-		}
-
-		private void StrikeAt(float x, int damage) {
-			Vector2 from = new Vector2(x, Projectile.Center.Y);
-			MjolnirLightning.Strike(Projectile, from, from + new Vector2(0f, StrikeDepth), damage, BoltThickness);
 		}
 
 		private void SpawnSmoke(int count) {
@@ -147,11 +148,11 @@ namespace Mjolnir.Projectiles
 			Color color = Color.Lerp(lightColor, Color.White, 0.5f) * opacity;
 			Main.EntitySpriteDraw(cloud, position, frame, color, 0f, UndersideOnSprite, DrawScale, SpriteEffects.None);
 
-			// Each strike also lights up the cloud and the lightning on it. Mirroring every other one adds variety.
-			float flash = Age < StrikeInterval ? 0f : 1f - Age % StrikeInterval / FlashTime;
+			// Each strike also lights up the cloud and the lightning inside it. Mirroring every other one adds variety.
+			float flash = StrikeCount == 0f ? 0f : 1f - (Age - LastStrike) / FlashTime;
 			if (flash > 0f) {
 				Texture2D lightning = ModContent.Request<Texture2D>("Mjolnir/Projectiles/MjolnirStormLightning", AssetRequestMode.ImmediateLoad).Value;
-				SpriteEffects effects = (int)(Age / StrikeInterval) % 2 == 0 ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+				SpriteEffects effects = StrikeCount % 2 == 0 ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
 				Main.EntitySpriteDraw(cloud, position, frame, new Color(60, 120, 150, 0) * (flash * opacity), 0f, UndersideOnSprite, DrawScale, SpriteEffects.None);
 				Main.EntitySpriteDraw(lightning, position, null, Color.White * (flash * opacity), 0f, UndersideOnSprite, DrawScale, effects);
 			}

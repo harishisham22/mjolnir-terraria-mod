@@ -37,10 +37,10 @@ namespace Mjolnir.Projectiles
 
 		private const float ConeRange = 920f;
 		private const float ConeHalfAngle = 0.4f;
-		private const int ConeInterval = 5;
+		private const int ConeInterval = 8;
 		private const int ConeMaxTargets = 3;
-		private const int ConeBoltsPerBurst = 4;
-		private const float ConeDamageMultiplier = 0.4f;
+		private const int ConeBoltsPerBurst = 3;
+		private const float ConeDamageMultiplier = 0.7f;
 
 		private const int SummonTime = 24;
 
@@ -223,7 +223,7 @@ namespace Mjolnir.Projectiles
 			SpawnSparks(head, 1);
 
 			int time = (int)Timer - HoldThreshold;
-			if (time % 20 == 0) {
+			if (time % (ConeInterval * 3) == 0) {
 				SoundEngine.PlaySound(SoundID.Item122 with { Volume = 0.5f, MaxInstances = 2 }, head);
 			}
 			if (time % ConeInterval != 0 || Projectile.owner != Main.myPlayer) {

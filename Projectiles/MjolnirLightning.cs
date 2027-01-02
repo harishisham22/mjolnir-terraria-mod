@@ -20,11 +20,10 @@ namespace Mjolnir.Projectiles
 		private const int Lifetime = 12;
 		private const int DamageTime = 4;
 		private const float HitWidth = 18f;
-		private const float SegmentLength = 18f;
+		private const int ThinOutTime = 7;
 		private const float LightSpacing = 80f;
-		private const float LongestFork = 140f;
 
-		public override string Texture => "Mjolnir/Projectiles/LightningSegment";
+		public override string Texture => "Mjolnir/Projectiles/LightningStroke";
 
 		private float Thickness => Projectile.ai[0];
 		private Vector2 Start => Projectile.Center;
@@ -123,46 +122,11 @@ namespace Mjolnir.Projectiles
 		}
 
 		public override bool PreDraw(ref Color lightColor) {
-			// The shape changes every few ticks so the bolt flickers, but not with the frame rate.
-			UnifiedRandom random = new UnifiedRandom(Projectile.identity * 397 + Projectile.timeLeft / 4);
-			float fade = Projectile.timeLeft / (float)Lifetime;
-
-			DrawBolt(random, Start, End, fade, Thickness);
-
-			if (Projectile.velocity.Length() > 90f) {
-				Vector2 fork = Vector2.Lerp(Start, End, random.NextFloat(0.3f, 0.7f));
-				float branchLength = MathF.Min(Projectile.velocity.Length() * 0.3f, LongestFork);
-				Vector2 branch = Projectile.velocity.SafeNormalize(Vector2.UnitX).RotatedBy(random.NextFloat(0.4f, 0.9f) * (random.NextBool() ? 1 : -1)) * branchLength;
-				DrawBolt(random, fork, fork + branch, fade, 0.6f * Thickness);
-			}
+			// One shape for its whole life keeps the bolt readable. It thins out at the end instead of turning see-through.
+			UnifiedRandom random = new UnifiedRandom(Projectile.identity * 397);
+			float strength = MathHelper.Clamp(Projectile.timeLeft / (float)ThinOutTime, 0f, 1f);
+			LightningShape.Draw(TextureAssets.Projectile[Type].Value, random, Start, End, Thickness * strength);
 			return false;
-		}
-
-		private static void DrawBolt(UnifiedRandom random, Vector2 from, Vector2 to, float fade, float thickness) {
-			Vector2 normal = (to - from).SafeNormalize(Vector2.UnitX).RotatedBy(MathHelper.PiOver2);
-			int segments = Math.Max(2, (int)(Vector2.Distance(from, to) / SegmentLength));
-
-			Vector2[] points = new Vector2[segments + 1];
-			for (int i = 0; i <= segments; i++) {
-				// Both ends stay put so the bolt always connects the hammer to its target.
-				float jitter = i == 0 || i == segments ? 0f : random.NextFloat(-9f, 9f);
-				points[i] = Vector2.Lerp(from, to, i / (float)segments) + normal * jitter;
-			}
-
-			// Zero alpha makes the colours add to what is behind them, which reads as light.
-			DrawPolyline(points, new Color(40, 175, 250, 0) * fade, 1.1f * thickness);
-			DrawPolyline(points, new Color(225, 245, 255, 0) * fade, 0.4f * thickness);
-		}
-
-		private static void DrawPolyline(Vector2[] points, Color color, float width) {
-			Texture2D texture = TextureAssets.Projectile[ModContent.ProjectileType<MjolnirLightning>()].Value;
-			Vector2 origin = new Vector2(0f, texture.Height / 2f);
-			for (int i = 0; i < points.Length - 1; i++) {
-				Vector2 segment = points[i + 1] - points[i];
-				// A touch too long, to hide the gaps where segments meet at an angle.
-				Vector2 scale = new Vector2((segment.Length() + 0.7f * width) / texture.Width, width);
-				Main.EntitySpriteDraw(texture, points[i] - Main.screenPosition, null, color, segment.ToRotation(), origin, scale, SpriteEffects.None);
-			}
 		}
 	}
 }
