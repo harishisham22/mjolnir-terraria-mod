@@ -1,6 +1,6 @@
-using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using ReLogic.Content;
 using Terraria;
 using Terraria.Audio;
 using Terraria.DataStructures;
@@ -27,7 +27,13 @@ namespace Mjolnir.Projectiles
 		private const int FadeInTime = 30;
 		private const int FadeOutTime = 60;
 		private const int FrameCount = 4;
-		private const int TicksPerFrame = 12;
+		private const int TicksPerFrame = 6;
+		private const float FlashTime = 14f;
+
+		// Makes the cloud slightly wider than the area it strikes.
+		private const float DrawScale = 0.68f;
+		// The middle of the cloud, level with its tips. Bolts start here so that the cloud always hides their tops.
+		private static readonly Vector2 UndersideOnSprite = new Vector2(228f, 100f);
 		// How many blocks a cloud summoned inside the ground looks upward for open air.
 		private const int MaxLift = 40;
 
@@ -83,10 +89,6 @@ namespace Mjolnir.Projectiles
 			Age++;
 
 			Projectile.frame = (int)(Age / TicksPerFrame) % FrameCount;
-			if (Main.rand.NextBool(3)) {
-				Dust rain = Dust.NewDustDirect(Projectile.BottomLeft - new Vector2(0f, 12f), Projectile.width, 4, DustID.Rain);
-				rain.velocity = new Vector2(0f, 6f);
-			}
 			Lighting.AddLight(Projectile.Center, 0.15f, 0.25f, 0.4f);
 
 			if (Age % StrikeInterval == 0f) {
@@ -138,27 +140,22 @@ namespace Mjolnir.Projectiles
 		public override void OnKill(int timeLeft) => SpawnSmoke(30);
 
 		public override bool PreDraw(ref Color lightColor) {
-			Texture2D texture = TextureAssets.Projectile[Type].Value;
+			Texture2D cloud = TextureAssets.Projectile[Type].Value;
+			Rectangle frame = cloud.Frame(1, FrameCount, 0, Projectile.frame);
+			Vector2 position = Projectile.Center - Main.screenPosition;
 			float opacity = MathHelper.Clamp(Age / FadeInTime, 0f, 1f) * MathHelper.Clamp(Projectile.timeLeft / (float)FadeOutTime, 0f, 1f);
 			Color color = Color.Lerp(lightColor, Color.White, 0.5f) * opacity;
-			// The cloud lights up from inside with each strike.
-			float flash = 1f - MathHelper.Clamp(Age % StrikeInterval / 10f, 0f, 1f);
-			Color flashColor = new Color(90, 150, 220, 0) * (flash * 0.6f * opacity);
+			Main.EntitySpriteDraw(cloud, position, frame, color, 0f, UndersideOnSprite, DrawScale, SpriteEffects.None);
 
-			// Overlapping puffs that drift apart and together make one wide cloud.
-			DrawPuff(texture, new Vector2(-80f, -4f), 0.95f, 0, color.MultiplyRGB(new Color(170, 175, 195)), flashColor);
-			DrawPuff(texture, new Vector2(80f, -6f), 0.95f, 2, color.MultiplyRGB(new Color(170, 175, 195)), flashColor);
-			DrawPuff(texture, new Vector2(0f, 2f), 1.2f, 1, color, flashColor);
+			// Each strike also lights up the cloud and the lightning on it. Mirroring every other one adds variety.
+			float flash = Age < StrikeInterval ? 0f : 1f - Age % StrikeInterval / FlashTime;
+			if (flash > 0f) {
+				Texture2D lightning = ModContent.Request<Texture2D>("Mjolnir/Projectiles/MjolnirStormLightning", AssetRequestMode.ImmediateLoad).Value;
+				SpriteEffects effects = (int)(Age / StrikeInterval) % 2 == 0 ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+				Main.EntitySpriteDraw(cloud, position, frame, new Color(60, 120, 150, 0) * (flash * opacity), 0f, UndersideOnSprite, DrawScale, SpriteEffects.None);
+				Main.EntitySpriteDraw(lightning, position, null, Color.White * (flash * opacity), 0f, UndersideOnSprite, DrawScale, effects);
+			}
 			return false;
-		}
-
-		private void DrawPuff(Texture2D texture, Vector2 offset, float scale, int frameOffset, Color color, Color flashColor) {
-			Rectangle frame = texture.Frame(1, FrameCount, 0, (Projectile.frame + frameOffset) % FrameCount);
-			offset.X += MathF.Sin(Age * 0.02f + frameOffset * 2f) * 6f;
-			Vector2 position = Projectile.Center + offset - Main.screenPosition;
-			SpriteEffects effects = frameOffset == 2 ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
-			Main.EntitySpriteDraw(texture, position, frame, color, 0f, frame.Size() / 2f, scale, effects);
-			Main.EntitySpriteDraw(texture, position, frame, flashColor, 0f, frame.Size() / 2f, scale, effects);
 		}
 	}
 }

@@ -143,7 +143,7 @@ namespace Mjolnir.Projectiles
 			}
 
 			// Zero alpha makes the colours add to what is behind them, which reads as light.
-			DrawPolyline(points, new Color(40, 130, 255, 0) * fade, 1.1f * thickness);
+			DrawPolyline(points, new Color(40, 175, 250, 0) * fade, 1.1f * thickness);
 			DrawPolyline(points, new Color(225, 245, 255, 0) * fade, 0.4f * thickness);
 		}
 
