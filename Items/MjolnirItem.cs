@@ -19,11 +19,6 @@ namespace Mjolnir.Items
 		/// </summary>
 		public const float DrawScale = 0.5f;
 
-		public override void SetStaticDefaults() {
-			// Holding right click keeps trying to use the item, so a recall flows straight into the lightning cone.
-			ItemID.Sets.ItemsThatAllowRepeatedRightClick[Type] = true;
-		}
-
 		public override void SetDefaults() {
 			Item.width = 40;
 			Item.height = 40;
@@ -57,21 +52,29 @@ namespace Mjolnir.Items
 				return false;
 			}
 
-			if (player.ownedProjectileCounts[ModContent.ProjectileType<MjolnirThrown>()] == 0) {
+			// The storm can be called whether or not the hammer is in hand.
+			if (player.altFunctionUse == 2 || player.ownedProjectileCounts[ModContent.ProjectileType<MjolnirThrown>()] == 0) {
 				return true;
 			}
 
-			// The hammer is away: right click calls it back and nothing else works until it returns.
-			if (player.altFunctionUse == 2 && player.whoAmI == Main.myPlayer) {
+			// The hammer is away, so this click calls it back instead.
+			if (player.whoAmI == Main.myPlayer) {
 				MjolnirThrown.Recall(player);
 			}
-
 			return false;
 		}
 
 		public override bool Shoot(Player player, EntitySource_ItemUse_WithAmmo source, Vector2 position, Vector2 velocity, int type, int damage, float knockback) {
-			float button = player.altFunctionUse == 2 ? MjolnirHeld.RightButton : MjolnirHeld.LeftButton;
-			Projectile.NewProjectile(source, position, velocity, type, damage, knockback, player.whoAmI, button);
+			if (player.altFunctionUse != 2) {
+				Projectile.NewProjectile(source, position, velocity, type, damage, knockback, player.whoAmI, MjolnirHeld.Attacking);
+				return false;
+			}
+
+			MjolnirStormCloud.Summon(player, source, Main.MouseWorld, damage, knockback);
+			if (player.ownedProjectileCounts[ModContent.ProjectileType<MjolnirThrown>()] == 0) {
+				Vector2 raised = new Vector2(0.35f * player.direction, -1f);
+				Projectile.NewProjectile(source, position, raised, type, 0, 0f, player.whoAmI, MjolnirHeld.Summoning);
+			}
 			return false;
 		}
 

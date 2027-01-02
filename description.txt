@@ -1,8 +1,7 @@
 Adds Mjolnir, a throwable melee hammer inspired by the Marvel Cinematic Universe.
 
-Left click: throw the hammer. It pierces enemies and calls down lightning until you recall it.
+Left click: throw the hammer. It pierces enemies and strikes with lightning. Click again to recall it.
 Hold left click: spin the hammer as a barrier that stops enemy projectiles.
-Right click: recall the hammer.
-Hold right click: blast a cone of lightning from the hammer.
+Right click: summon a storm cloud that strikes enemies below it.
 
 Crafted at the Ancient Manipulator from a Paladin's Hammer, Solar Fragments and Luminite Bars.

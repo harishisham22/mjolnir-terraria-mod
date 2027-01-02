@@ -5,9 +5,9 @@ Mods: {
 				DisplayName: Mjolnir
 				Tooltip:
 					'''
-					Left click to throw, right click to recall
+					Left click to throw, left click again to recall
 					Hold left click to spin the hammer into a barrier that stops enemy projectiles
-					Hold right click to unleash a cone of lightning
+					Right click to summon a storm cloud that strikes enemies below it
 					'Only the worthy may lift it'
 					'''
 			}
@@ -17,6 +17,7 @@ Mods: {
 			MjolnirHeld.DisplayName: Mjolnir
 			MjolnirThrown.DisplayName: Mjolnir
 			MjolnirLightning.DisplayName: Mjolnir's Lightning
+			MjolnirStormCloud.DisplayName: Mjolnir's Storm
 		}
 	}
 }

@@ -26,6 +26,7 @@ namespace Mjolnir.Projectiles
 
 		public override string Texture => "Mjolnir/Projectiles/LightningSegment";
 
+		private float Thickness => Projectile.ai[0];
 		private Vector2 Start => Projectile.Center;
 		private Vector2 End => Projectile.Center + Projectile.velocity;
 
@@ -42,13 +43,15 @@ namespace Mjolnir.Projectiles
 			Projectile.tileCollide = false;
 			Projectile.ignoreWater = true;
 			Projectile.timeLeft = Lifetime;
+			// Needed for DrawBehind.
+			Projectile.hide = true;
 			// Each bolt hits an enemy once.
 			Projectile.usesLocalNPCImmunity = true;
 			Projectile.localNPCHitCooldown = -1;
 		}
 
 		/// <summary>Fires a bolt that stops early if there is a block in the way. Run it only for the local player.</summary>
-		public static void Strike(Projectile source, Vector2 from, Vector2 to, int damage) {
+		public static void Strike(Projectile source, Vector2 from, Vector2 to, int damage, float thickness = 1f) {
 			Vector2 reach = to - from;
 			float length = reach.Length();
 			if (length < 1f) {
@@ -67,22 +70,15 @@ namespace Mjolnir.Projectiles
 
 			// Even a bolt that starts against a wall shows a short spark.
 			Vector2 bolt = end == from ? step * 2f : end - from;
-			Projectile.NewProjectile(source.GetSource_FromThis(), from, bolt, ModContent.ProjectileType<MjolnirLightning>(), damage, 1.5f, source.owner);
+			Projectile.NewProjectile(source.GetSource_FromThis(), from, bolt, ModContent.ProjectileType<MjolnirLightning>(), damage, 1.5f, source.owner, thickness);
 		}
 
-		/// <summary>The nearest enemies in clear view, optionally only those inside a cone.</summary>
-		public static List<NPC> FindTargets(Projectile source, Vector2 from, float range, int count, Vector2? coneDirection = null, float coneHalfAngle = MathHelper.Pi) {
+		/// <summary>The nearest enemies in clear view.</summary>
+		public static List<NPC> FindTargets(Projectile source, Vector2 from, float range, int count) {
 			List<NPC> targets = new List<NPC>();
 			foreach (NPC npc in Main.ActiveNPCs) {
-				Vector2 offset = npc.Center - from;
-				if (!npc.CanBeChasedBy(source) || offset.LengthSquared() > range * range) {
-					continue;
-				}
-				if (coneDirection is Vector2 direction
-					&& MathF.Abs(MathHelper.WrapAngle(offset.ToRotation() - direction.ToRotation())) > coneHalfAngle) {
-					continue;
-				}
-				if (Collision.CanHitLine(from, 1, 1, npc.position, npc.width, npc.height)) {
+				if (npc.CanBeChasedBy(source) && npc.DistanceSQ(from) <= range * range
+					&& Collision.CanHitLine(from, 1, 1, npc.position, npc.width, npc.height)) {
 					targets.Add(npc);
 				}
 			}
@@ -95,6 +91,11 @@ namespace Mjolnir.Projectiles
 
 		public override bool? CanDamage() => Projectile.timeLeft > Lifetime - DamageTime ? null : false;
 
+		// Bolts come out from behind the hammer or the cloud that fired them.
+		public override void DrawBehind(int index, List<int> behindNPCsAndTiles, List<int> behindNPCs, List<int> behindProjectiles, List<int> overPlayers, List<int> overWiresUI) {
+			behindProjectiles.Add(index);
+		}
+
 		public override void AI() {
 			int lights = (int)(Projectile.velocity.Length() / LightSpacing) + 1;
 			for (int i = 0; i <= lights; i++) {
@@ -104,7 +105,7 @@ namespace Mjolnir.Projectiles
 
 		public override bool? Colliding(Rectangle projHitbox, Rectangle targetHitbox) {
 			float unused = 0f;
-			return Collision.CheckAABBvLineCollision(targetHitbox.TopLeft(), targetHitbox.Size(), Start, End, HitWidth, ref unused);
+			return Collision.CheckAABBvLineCollision(targetHitbox.TopLeft(), targetHitbox.Size(), Start, End, HitWidth * Thickness, ref unused);
 		}
 
 		public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone) {
@@ -119,13 +120,13 @@ namespace Mjolnir.Projectiles
 			UnifiedRandom random = new UnifiedRandom(Projectile.identity * 397 + Projectile.timeLeft / 4);
 			float fade = Projectile.timeLeft / (float)Lifetime;
 
-			DrawBolt(random, Start, End, fade, 1f);
+			DrawBolt(random, Start, End, fade, Thickness);
 
 			if (Projectile.velocity.Length() > 90f) {
 				Vector2 fork = Vector2.Lerp(Start, End, random.NextFloat(0.3f, 0.7f));
 				float branchLength = MathF.Min(Projectile.velocity.Length() * 0.3f, LongestFork);
 				Vector2 branch = Projectile.velocity.SafeNormalize(Vector2.UnitX).RotatedBy(random.NextFloat(0.4f, 0.9f) * (random.NextBool() ? 1 : -1)) * branchLength;
-				DrawBolt(random, fork, fork + branch, fade, 0.6f);
+				DrawBolt(random, fork, fork + branch, fade, 0.6f * Thickness);
 			}
 			return false;
 		}
@@ -152,7 +153,7 @@ namespace Mjolnir.Projectiles
 			for (int i = 0; i < points.Length - 1; i++) {
 				Vector2 segment = points[i + 1] - points[i];
 				// A touch too long, to hide the gaps where segments meet at an angle.
-				Vector2 scale = new Vector2((segment.Length() + 0.5f) / texture.Width, width);
+				Vector2 scale = new Vector2((segment.Length() + 0.7f * width) / texture.Width, width);
 				Main.EntitySpriteDraw(texture, points[i] - Main.screenPosition, null, color, segment.ToRotation(), origin, scale, SpriteEffects.None);
 			}
 		}

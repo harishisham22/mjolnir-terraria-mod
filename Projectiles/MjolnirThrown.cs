@@ -10,8 +10,8 @@ using Terraria.ModLoader;
 namespace Mjolnir.Projectiles
 {
 	/// <summary>
-	/// Mjolnir after it is thrown. It flies straight through enemies, stops at the first block or at the edge of the
-	/// screen, and keeps striking with lightning there until it is recalled.
+	/// Mjolnir after it is thrown. It flies straight through enemies until it hits a block, where it stays and keeps
+	/// striking with lightning, or until it is too far from the player, when it comes back by itself.
 	/// </summary>
 	public class MjolnirThrown : ModProjectile
 	{
@@ -20,10 +20,10 @@ namespace Mjolnir.Projectiles
 
 		private const float ReturnSpeed = 18f;
 		private const float CatchDistance = 32f;
-		private const float ScreenEdgeMargin = 28f;
-		// Safety limits, for very large screens and for players who walk or teleport away.
-		private const float MaxThrowDistance = 2400f;
-		private const float AutoRecallDistance = 3200f;
+		/// <summary>Farther than this from the player, about a full screen width, the hammer comes back by itself.</summary>
+		private const float MaxDistance = 2000f;
+		// The game deletes projectiles that touch the edge of the world, so the hammer turns back just before it.
+		private const float WorldEdgeMargin = 48f;
 
 		private const int LightningInterval = 10;
 		private const float LightningRange = 340f;
@@ -51,7 +51,7 @@ namespace Mjolnir.Projectiles
 		public override void SetStaticDefaults() {
 			ProjectileID.Sets.TrailCacheLength[Type] = 8;
 			ProjectileID.Sets.TrailingMode[Type] = 2;
-			// The hammer can rest at the edge of the screen, where its lightning still has to be drawn.
+			// Keeps the long trail visible while the hammer itself is just off the screen.
 			ProjectileID.Sets.DrawScreenCheckFluff[Type] = 600;
 		}
 
@@ -108,21 +108,15 @@ namespace Mjolnir.Projectiles
 			// Set on every machine, since tileCollide itself is not sent over the network.
 			Projectile.tileCollide = CurrentState == State.Flying;
 
-			switch (CurrentState) {
-				case State.Flying:
-					Projectile.rotation = Projectile.velocity.ToRotation() + MathHelper.PiOver4;
-					if (Projectile.owner == Main.myPlayer && HasReachedScreenEdge(player)) {
-						StartResting();
-					}
-					break;
-				case State.Resting:
-					if (Projectile.owner == Main.myPlayer && Projectile.Distance(player.Center) > AutoRecallDistance) {
-						StartReturning();
-					}
-					break;
-				case State.Returning:
-					FlyBack(player);
-					break;
+			if (CurrentState != State.Returning && Projectile.owner == Main.myPlayer && IsTooFar(player)) {
+				StartReturning();
+			}
+
+			if (CurrentState == State.Flying) {
+				Projectile.rotation = Projectile.velocity.ToRotation() + MathHelper.PiOver4;
+			}
+			else if (CurrentState == State.Returning) {
+				FlyBack(player);
 			}
 
 			Lighting.AddLight(Projectile.Center, 0.4f, 0.8f, 1.2f);
@@ -133,17 +127,11 @@ namespace Mjolnir.Projectiles
 			}
 		}
 
-		// Only the owner knows the size of their own screen.
-		private bool HasReachedScreenEdge(Player player) {
-			Vector2 topLeft = Main.Camera.ScaledPosition + new Vector2(ScreenEdgeMargin);
-			Vector2 bottomRight = Main.Camera.ScaledPosition + Main.Camera.ScaledSize - new Vector2(ScreenEdgeMargin);
-			Vector2 next = Projectile.Center + Projectile.velocity;
-			// Checking the direction too lets the hammer cross the screen if it was thrown from outside it.
-			return next.X < topLeft.X && Projectile.velocity.X < 0f
-				|| next.X > bottomRight.X && Projectile.velocity.X > 0f
-				|| next.Y < topLeft.Y && Projectile.velocity.Y < 0f
-				|| next.Y > bottomRight.Y && Projectile.velocity.Y > 0f
-				|| Projectile.Distance(player.Center) > MaxThrowDistance;
+		private bool IsTooFar(Player player) {
+			Vector2 position = Projectile.Center;
+			return Projectile.Distance(player.Center) > MaxDistance
+				|| position.X < Main.leftWorld + WorldEdgeMargin || position.X > Main.rightWorld - WorldEdgeMargin
+				|| position.Y < Main.topWorld + WorldEdgeMargin || position.Y > Main.bottomWorld - WorldEdgeMargin;
 		}
 
 		private void FlyBack(Player player) {

@@ -4,10 +4,10 @@ A tModLoader (1.4.4) mod that adds Mjolnir, a throwable melee hammer inspired by
 
 | Control | What it does |
 | --- | --- |
-| Left click | Throws the hammer. It ignores gravity, passes through enemies, and stops at the first block or the edge of the screen. It fires lightning the whole time, including while it rests there. |
+| Left click | Throws the hammer. It ignores gravity, passes through enemies and fires lightning the whole time. It stays at the first block it hits, and comes back by itself once it is about 125 blocks away from you. |
+| Left click again | Calls the hammer back, through walls if needed. |
 | Hold left click | Spins the hammer into a barrier facing the cursor. It destroys enemy projectiles, blocks boss beams, halves contact damage from that side, and hurts enemies that touch it. |
-| Right click | Calls the hammer back, through walls if needed. |
-| Hold right click | Fires a cone of lightning from the hammer. If the hammer is away, it returns first. |
+| Right click | Summons a storm cloud at the cursor that strikes the area below it twice a second. It lasts 10 minutes, like a Lunar Portal. Summoning another one replaces it. Works while the hammer is away. |
 
 Crafted at the Ancient Manipulator from 1 Paladin's Hammer, 10 Solar Fragments and 12 Luminite Bars.
 
@@ -25,5 +25,6 @@ Then in the game, open **Workshop > Develop Mods** and choose **Build + Reload**
 ## Tuning
 
 - Damage, knockback and recipe: `Items/MjolnirItem.cs`
-- Barrier size, cone range and how long a hold takes: constants at the top of `Projectiles/MjolnirHeld.cs`
-- Throw speed and the thrown hammer's lightning: constants at the top of `Projectiles/MjolnirThrown.cs`
+- Barrier size and how long a hold takes: constants at the top of `Projectiles/MjolnirHeld.cs`
+- Throw speed, range limit and the thrown hammer's lightning: constants at the top of `Projectiles/MjolnirThrown.cs`
+- Storm cloud width, strike rate and damage: constants at the top of `Projectiles/MjolnirStormCloud.cs`
